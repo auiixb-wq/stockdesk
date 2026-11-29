@@ -14,6 +14,8 @@ const TABS = ["news", "fa", "val", "risk", "peers", "chart", "bt"], TFS = ["1H",
     await p.goto(SITE + "#home", { waitUntil: "domcontentloaded", timeout: 60000 });
     await p.waitForFunction(() => (document.querySelector("#app")?.innerText.length || 0) > 800 && typeof S !== "undefined" && S.live, null, { timeout: 60000 }).catch(() => {});
     const first = Date.now() - t0;
+    // หน้า #office มีประตูใส่รหัส: ปลดล็อกด้วยค่า OF_PIN (ค่า hash ที่เปิดอยู่ใน app.js) ให้ตรวจหน้าออฟฟิศจริง ไม่ใช่หน้าใส่รหัส
+    await p.evaluate(() => { try { lsSet("ofok", OF_PIN) } catch {} });
     const look = async (r, ms) => { const o = await p.evaluate(() => ({ ow: document.documentElement.scrollWidth - innerWidth, len: document.querySelector("#app")?.innerText.length || 0,
       bad: (document.querySelector("#app")?.innerText.match(/\bNaN\b|\bundefined\b|Infinity/g) || []).length, canv: document.querySelectorAll("#cMain canvas").length }));
       rows.push({ w, r, ms, ...o, err: errs.splice(0).slice(0, 3) }) };
