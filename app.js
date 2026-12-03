@@ -28,7 +28,7 @@ function vQuant(sym){return sym?quantStock(sym):quantHome()}
 
 // ---------- หน้ารวม: สัญญาณวันนี้ + รายการโปรด ผ่านการตรวจแบบ quant ----------
 function quantHome(){const mk=S.mkt==="US"?"US":"TH";
-  const sig=allStocks().filter(st=>st.m===mk&&liquid(st)).map(info).filter(R=>R.sys).sort((a,b)=>(b.rs?.pctl??0)-(a.rs?.pctl??0)).slice(0,15);
+  const sig=allStocks().filter(st=>st.m===mk&&sigUni(st)).map(info).filter(R=>R.sys).sort((a,b)=>(b.rs?.pctl??0)-(a.rs?.pctl??0)).slice(0,15);
   const need=sig.map(R=>R.st).filter(st=>!hasBars(st)&&!S.summary?.[st.s]?.q).map(st=>st.s);if(need.length)loadHist(need);
   return `<div><h1>Quant</h1><p class="muted" style="margin:4px 0 0">อ่านหุ้นด้วยตัวเลข: ผลตอบแทน ความผันผวน Sharpe และ drawdown แล้วตรวจแผนซื้อขายของระบบว่าคุ้มความเสี่ยงไหม ควรซื้อขนาดเท่าไร · ไม่เปลี่ยนจุดเข้า/SL/TP ที่ผ่านการทดสอบมาแล้ว</p></div>
   <div class="chips"><button class="chip" data-mkt="TH" aria-pressed="${mk==="TH"}">หุ้นไทย</button><button class="chip" data-mkt="US" aria-pressed="${mk==="US"}">หุ้นสหรัฐฯ</button></div>
@@ -1491,7 +1491,7 @@ function advisorCard(){const P=portfolio(),rows=P.rows.length?P.rows.map(r=>[r.s
 /* ---------- signals ---------- */
 // แผนพอร์ตตามระบบ: ถือพร้อมกันไม่เกิน 5 ตัว ตัวละ 1/5 ของเงินพอร์ต · เลือกสัญญาณที่หุ้นแข็งกว่าตลาดมากสุดก่อน (เหมือนการทดสอบพอร์ต)
 // ถือพร้อมกันไม่เกิน 10 ตัว (ตรงกับที่ทดสอบทั้งพอร์ต) · ผลทั้งพอร์ตจากห้องทดลองรอบล่าสุด ถ้ายังไม่มีใช้ผลวิจัย 16 พ.ย. 69 (research/risk.js)
-const SLOTS=10,PORT_BT0={TH:"ไทย 2 ปีล่าสุด: +20.7%/ปี ร่วงหนักสุด −4.8% (SET +1.8%/ปี ร่วง −27.3%)",US:"สหรัฐฯ 10 ปี: +22.6%/ปี ร่วงหนักสุด −17.3% (S&P 500 +13.3%/ปี ร่วง −33.9%)"};
+const SLOTS=10,PORT_BT0={TH:"ไทย 10 ปี: +15.0%/ปี ร่วงหนักสุด −9.5% (ดัชนีเฉลี่ยหุ้นใหญ่ +3.8%/ปี ร่วง −42.7%)",US:"สหรัฐฯ 10 ปี: +22.6%/ปี ร่วงหนักสุด −17.3% (S&P 500 +13.3%/ปี ร่วง −33.9%)"};
 const PORT_BT=new Proxy({},{get:(_,m)=>{const p=S.lab?.runs?.find(r=>(r.K||r.m)===m)?.cur?.port?.all;return p?`${m==="TH"?"ไทย":"สหรัฐฯ"} ${p.yrs} ปี: เงิน 100,000 → ${p.end.toLocaleString("en-US")} (${pct(p.cagr,1)}/ปี) ร่วงหนักสุด −${p.dd}% · ซื้อดัชนีถือไว้ → ${p.idx.end.toLocaleString("en-US")} (${pct(p.idx.cagr,1)}/ปี) ร่วง −${p.idx.dd}%`:PORT_BT0[m]}});
 /* ---------- สรุปตลาด (ปุ่ม "สรุป" ข้างตัวเลือกตลาด): ภาพรวม · เหตุการณ์สำคัญ · รายกลุ่ม · แนวโน้มวันถัดไป ----------
    คำนวณในเบราว์เซอร์จากข้อมูลที่มีอยู่แล้ว (ราคา ดัชนี ข่าว วิเคราะห์ตลาดรายคืน) · เสาร์–อาทิตย์/วันหยุด สรุปเฉพาะข่าว + สิ่งที่ต้องติดตาม */
@@ -1664,7 +1664,7 @@ function sigFeed(mk,all){const A=S.agents?.sig;if(!A)return "";const F=(A.feed||
    ${F.length?`<ul class="sg-feed">${F.map(e=>{const k=SIGK[e.k]||["p-hold",e.k];return `<li><span class="pill sm ${k[0]}">${k[1]}</span><span>${e.s?`<a href="#s-${esc(e.s)}"><b>${esc(dsym(e.s))}</b></a> `:""}${esc(e.t)}</span><span class="muted sg-t">${ago(e.ts)}</span></li>`}).join("")}</ul>`:`<p class="muted" style="margin:0">ช่วงนี้ยังไม่มีไม้ได้ของ ชน TP หรือโดน SL</p>`}</section>`}
 function vSignals(){const mk=S.mkt==="US"?"US":"TH",cap=+(lsGet("cap"+mk)||(mk==="TH"?100000:10000)),h=holds(),lot=mk==="TH"?100:1,P=rulesFor(mk),bm=S.calibData?.baseM?.[mk];
   const held=Object.keys(h).filter(s=>h[s]?.q>0&&stockBySym(s)?.m===mk);
-  const sig=allStocks().filter(st=>st.m===mk&&liquid(st)).map(info).filter(R=>R.sys&&!held.includes(R.st.s)).sort((a,b)=>(b.rs?.pctl??0)-(a.rs?.pctl??0));
+  const sig=allStocks().filter(st=>st.m===mk&&sigUni(st)).map(info).filter(R=>R.sys&&!held.includes(R.st.s)).sort((a,b)=>(b.rs?.pctl??0)-(a.rs?.pctl??0));
   const free=Math.max(0,SLOTS-held.length),per=cap/SLOTS,k=cur(mk);
   const row=(R,i)=>{const y=R.sys,take=i<free,qm=qMult(R),rq=y.lp>y.sl?cap*RISK_PER_TRADE/(y.lp-y.sl):Infinity,q=Math.floor(Math.min(per*qm/y.lp,rq)/lot)*lot,risk=q*(y.lp-y.sl);return `<div class="pln${take?"":" alt"}"><a class="pl-a" href="#s-${esc(R.st.s)}">${logo(R.st.s)}<span class="ms"><b>${esc(dsym(R.st.s))} <span class="pill sm ${R.v[1]}">${R.v[0]}</span></b><span class="muted">${esc(R.st.n)} · แข็งกว่าตลาด ${R.rs?.pctl??"–"}%</span></span></a>
     <div class="pl-n num"><div><span class="muted">ตั้งซื้อ</span><b>${fmt(y.lp)}</b><span class="muted">ค้างได้อีก ${y.left} วัน</span></div><div><span class="muted">ขายกำไร</span><b class="up">${fmt(y.tp)}</b><span class="muted">${pct((y.tp/y.lp-1)*100,1)}</span></div><div><span class="muted">ตัดขาดทุน</span><b class="down">${fmt(y.sl)}</b><span class="muted">${pct((y.sl/y.lp-1)*100,1)}</span></div>
@@ -1684,7 +1684,7 @@ function vSignals(){const mk=S.mkt==="US"?"US":"TH",cap=+(lsGet("cap"+mk)||(mk==
    <li>ได้ของแล้วกด <b>✓ ซื้อได้แล้ว</b> แล้วตั้ง <b>ขายกำไร (Limit)</b> และ <b>ตัดขาดทุน (Stop)</b> ในแอปโบรกเกอร์ทันที</li>
    <li>หน้าโปรดแจ้งวันครบ ${P.hold} วันทำการ (ขายที่ราคาปิดถ้ายังไม่ถึงทั้งคู่) ถึงเป้า และหลุดจุดตัดขาดทุน</li></ol>
    <p class="foot" style="margin:10px 0 0">ผลทดสอบระบบ${bm?.oos?.n?`: ชนะ ${bm.is.win.toFixed(1)}% / ${bm.oos.win.toFixed(1)}% · กำไรเฉลี่ย ${pct(bm.is.avg,2)} / ${pct(bm.oos.avg,2)} ต่อไม้ (ช่วงสร้าง / ช่วงทดสอบ)`:""} · จำลองพอร์ต ${SLOTS} ตัว ${PORT_BT[mk]} · ทดสอบเฉพาะหุ้นที่ยังอยู่ในตลาดวันนี้ ผลจริงอาจต่ำกว่า · ไม่ใช่คำแนะนำการลงทุน</p></section>
-  ${(()=>{const nr=allStocks().filter(st=>st.m===mk&&liquid(st)).map(info).filter(R=>R.cond&&!R.sys&&R.last).map(R=>[R,R.last/R.cond.trig-1]).sort((a,b)=>a[1]-b[1]).slice(0,15);
+  ${(()=>{const nr=allStocks().filter(st=>st.m===mk&&sigUni(st)).map(info).filter(R=>R.cond&&!R.sys&&R.last).map(R=>[R,R.last/R.cond.trig-1]).sort((a,b)=>a[1]-b[1]).slice(0,15);
     return nr.length?`<section class="card"><div class="card-h"><div><h2>ใกล้เกิดสัญญาณ: ราคาแนะนำล่วงหน้า (${nr.length})</h2><div class="sub-t">ผ่านตัวกรองและคะแนน ≥ 40 แล้ว รอราคาย่อ · ถ้าราคาปิดวันไหนต่ำกว่า "ปิด ≤" จะเกิดสัญญาณ แล้วตั้งซื้อวันถัดไปตามราคานี้ · ตั้งเตือนราคาในแอปไว้ได้เลย</div></div></div>
      <div class="tscroll"><table class="wide"><thead><tr><th>หุ้น</th><th class="r">ราคาตอนนี้</th><th class="r">เกิดสัญญาณเมื่อปิด ≤</th><th class="r">ตั้งซื้อ</th><th class="r">เป้าขาย</th><th class="r">ตัดขาดทุน</th></tr></thead><tbody>
      ${nr.map(([R,d])=>`<tr><td><a href="#s-${esc(R.st.s)}"><b>${esc(dsym(R.st.s))}</b></a></td><td class="r num">${fmt(R.last)}</td><td class="r num">${fmt(R.cond.trig)} ${d<=0?`<span class="pill sm p-buy">ถึงแล้ว รอปิด</span>`:`<span class="muted">(อีก ${pct(-d*100,1)})</span>`}</td><td class="r num">${fmt(R.cond.lp)}</td><td class="r num up">${fmt(R.cond.tp)}</td><td class="r num down">${fmt(R.cond.sl)}</td></tr>`).join("")}</tbody></table></div>
@@ -1734,7 +1734,7 @@ function riskRadar(){const h=holds(),fx=thbPerUsd()||36,cap=(+(lsGet("capTH")||1
 function todayOpps(){const h=holds(),k=m=>cur(m),now=Date.now()/1e3;
   if(!S.peerIdx&&!S._peerIdxLoading){S._peerIdxLoading=1;J("data/peer_index.json").then(x=>{if(x){S.peerIdx=x;if(route().v==="today"||route().v==="home")render()}})}
   const sig=m=>{const P=pauseOf(m),W=mktWeather(m);if(P)return `<p class="muted">พักสัญญาณซื้อ${m==="TH"?"หุ้นไทย":"หุ้นสหรัฐฯ"}อยู่: ${esc(P.why||"")}</p>`;
-    const L=allStocks().filter(st=>st.m===m&&liquid(st)).map(info).filter(R=>R.sys&&!(h[R.st.s]?.q>0)).sort((a,b)=>(b.rs?.pctl??0)-(a.rs?.pctl??0)).slice(0,4);
+    const L=allStocks().filter(st=>st.m===m&&sigUni(st)).map(info).filter(R=>R.sys&&!(h[R.st.s]?.q>0)).sort((a,b)=>(b.rs?.pctl??0)-(a.rs?.pctl??0)).slice(0,4);
     if(!L.length)return `<p class="muted" style="margin:4px 0">${W?.blocked?"ตลาดเป็นขาลง ระบบงดซื้อ ถือเงินสดรอจังหวะ":"วันนี้ยังไม่มีสัญญาณใหม่"}</p>`;
     return L.map(R=>{const y=R.sys;return `<a class="op-row" href="#s-${esc(R.st.s)}">${logo(R.st.s)}<span class="op-m"><b>${esc(dsym(R.st.s))}</b><span class="muted">แข็งกว่าตลาด ${R.rs?.pctl??"–"}% · ${esc(SECTORS[R.st.sec]?.th||"")}</span></span><span class="op-n num"><span>ซื้อ ${k(m)}${fmt(y.lp)}</span><span class="up">เป้า ${pct((y.tp/y.lp-1)*100,0)}</span><span class="down">ตัด ${pct((y.sl/y.lp-1)*100,1)}</span></span></a>`}).join("")};
   const PI=S.peerIdx?.s,cheap=PI?Object.entries(PI).filter(([s,v])=>v[5]==="high"&&v[3]>=75&&v[0]>=60&&(v[4]??0)>=15&&v[4]<=80&&!(flagOf(s)?.ps||flagOf(s)?.unit||flagOf(s)?.stale)&&stockBySym(s)).sort((x,y)=>(y[1][4]??0)-(x[1][4]??0)).slice(0,6):null;

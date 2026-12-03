@@ -25,7 +25,7 @@ function run(m) {
   for (const p of [50, 60, 70, 80, 85, 90]) Q["p" + p] = d.map(k => { const a = by[k].sort((x, y) => x - y), x = (a.length - 1) * p / 100, lo = Math.floor(x); return +(a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (x - lo)).toFixed(4) });
   // ดัชนีจริงต้องครอบคลุมช่วงสร้าง ไม่งั้นใช้ดัชนีเฉลี่ยถ่วงเท่ากันของหุ้นใหญ่แทน (ทั้งทิศทางตลาดและการเทียบผลพอร์ต)
   const LQ = liq.map(st => ({ sec: st.sec, B: C.barsOf(st) }));
-  if (!IDX[m]?.t?.length || IDX[m].t[0] > FROM) { const E = C.ewIndex(LQ); console.log(`ดัชนี ${m}: จริงมีถึงแค่ ${IDX[m]?.t?.[0] || "-"} → ใช้ดัชนีเฉลี่ยหุ้นใหญ่ ${E.t[0]}–${E.t.at(-1)} แทน`); IDX[m] = { ...E, src: "ew (เฉลี่ยหุ้นใหญ่)" } }
+  if (!IDX[m]?.t?.length || IDX[m].t[0] > yrs(9.9)) { const E = C.ewIndex(LQ); console.log(`ดัชนี ${m}: จริงมีถึงแค่ ${IDX[m]?.t?.[0] || "-"} → ใช้ดัชนีเฉลี่ยหุ้นใหญ่ ${E.t[0]}–${E.t.at(-1)} แทน`); IDX[m] = { ...E, src: "ew (เฉลี่ยหุ้นใหญ่)" } }
   Q.rg = C.buildRegime(IDX[m], LQ);
   S.rsq[m] = Q;
   const prep = [];
