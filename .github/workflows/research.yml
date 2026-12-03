@@ -36,7 +36,7 @@ jobs:
             tfx) bash research/tfx_run.sh res > results.txt 2>&1 || true ;;
             tfwr) bash research/tfwr_run.sh res > results.txt 2>&1 || true ;;
             earn) python3 research/earn_fetch.py res > results.txt 2>&1; node --max-old-space-size=6000 research/earn_bt.js res >> results.txt 2>&1 || true; cp res/earn.json earn.json || true ;;
-            tune) TUNE=1 node --max-old-space-size=6500 research/risk.js res US > results.txt 2>&1 || true ;;
+            tune) TUNE=1 node --max-old-space-size=6500 research/risk.js res ALL > results.txt 2>&1 || true ;;
             risk) node --max-old-space-size=6500 research/risk.js res > results.txt 2>&1 || true ;;
             *) bash research/intra_run.sh res > results.txt 2>&1 || true ;;
           esac

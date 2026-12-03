@@ -152,10 +152,10 @@ const e200OK=(I,i)=>I.e200[i]!=null&&I.c[i]>I.e200[i]&&I.e50[i]>I.e200[i];
 const tvOK=(I,i,m)=>{if(!I._tv){const t=I.c.map((c,k)=>(c||0)*(I.v[k]||0)),o=Array(t.length).fill(null);let s=0;for(let k=0;k<t.length;k++){s+=t[k];if(k>=20)s-=t[k-20];if(k>=19)o[k]=s/20}I._tv=o}return (I._tv[i]??0)>=m*1e6};
 // ทิศทางตลาด (rsq[m].rg สร้างจาก ดัชนี SET / S&P 500 จริง): mk 2 = ขาขึ้น (เหนือเส้นเฉลี่ย 50 และ 200 วัน) · 1 = ทรงตัว · 0 = ขาลง (ต่ำกว่าทั้งสองเส้น)
 // sk 1 = กลุ่มอุตสาหกรรมของหุ้นตัวนั้นขึ้นใน 20 วัน (ค่าเฉลี่ยหุ้นในกลุ่ม) · 0 = กลุ่มลง · กรอบชั่วโมงใช้ค่าของวันทำการก่อนหน้า (ไม่แอบดูวันนี้)
-function regAttach(st,B,I,prev){const Q=S.rsq?.[st.m]?.rg;I.mk=null;I.sk=null;if(!Q?.d?.length)return;S._rgIdx??={};const idx=S._rgIdx[st.m]??=new Map(Q.d.map((d,i)=>[d,i])),last=Q.d.length-1,sec=Q.sec?.[st.sec];
+function regAttach(st,B,I,prev){const Q=S.rsq?.[st.m]?.rg;I.mk=null;I.sk=null;I.sr=null;if(!Q?.d?.length)return;S._rgIdx??={};const idx=S._rgIdx[st.m]??=new Map(Q.d.map((d,i)=>[d,i])),last=Q.d.length-1,sec=Q.sec?.[st.sec];
   const at=t=>{const d=String(t).slice(0,10);let k=idx.get(d);if(k==null){if(d>Q.d[last])k=last;else return null}else if(prev)k--;return k>=0?k:null};
-  I.mk=B.map(b=>{const k=at(b.t);return k==null?null:Q.mk[k]});I.sk=sec?B.map(b=>{const k=at(b.t);return k==null?null:sec[k]}):null}
-const regOK=(I,i,P)=>(!P.mkt||I.mk?.[i]==null||I.mk[i]>=P.mkt)&&(!P.sec||I.sk?.[i]==null||I.sk[i]>0);
+  I.mk=B.map(b=>{const k=at(b.t);return k==null?null:Q.mk[k]});I.sk=sec?B.map(b=>{const k=at(b.t);return k==null?null:sec[k]}):null;const rk=Q.srk?.[st.sec];I.sr=rk?B.map(b=>{const k=at(b.t);return k==null?null:rk[k]}):null}
+const regOK=(I,i,P)=>(!P.mkt||I.mk?.[i]==null||I.mk[i]>=P.mkt)&&(!P.sec||I.sk?.[i]==null||I.sk[i]>0)&&(!P.secTop||I.sr?.[i]==null||I.sr[i]<=P.secTop);
 // ไม่ออกสัญญาณถ้าจุดตัดขาดทุน (sl × ATR จากราคาตั้งซื้อ) ห่างเกิน slMax = หุ้นแกว่งแรงเกินกว่าจะคุมความเสี่ยงได้
 const riskOK=(I,i,P)=>{if(!P.slMax)return true;const a=I.atr[i]||0,lp=I.c[i]-(P.lim||0)*a;return lp>0&&P.sl*a/lp<=P.slMax};
 const sigOK=(I,i,rsA,P)=>regOK(I,i,P)&&riskOK(I,i,P)&&(!P.tv||tvOK(I,i,P.tv))&&(P.wk===false||I.wk[i]>=0)&&rsPass(rsA,i)&&(P.adx==null||(I.adx[i]??0)>P.adx)&&volOK(I,i,P)&&(!P.st||I.sd[i]===1)&&(!P.e200||e200OK(I,i))&&(P.r2max==null||(r2Of(I)[i]??99)<P.r2max);
@@ -300,8 +300,10 @@ function ewIndex(list){const by={};for(const {B} of list)for(let i=1;i<B.length;
 function buildRegime(idx,list){if(!idx?.t?.length||idx.t.length<250)idx=ewIndex(list);if(!idx?.t?.length)return null;const c=idx.c,s50=sma(c,50),s200=sma(c,200),d=idx.t.map(String);
   const mk=c.map((x,i)=>s200[i]==null||s50[i]==null?null:(x>s50[i]?1:0)+(x>s200[i]?1:0)),k=new Map(d.map((t,i)=>[t,i])),acc={};
   for(const {sec,B} of list){if(!sec)continue;const a=acc[sec]??=d.map(()=>[0,0]);for(let i=1;i<B.length;i++){const j=k.get(String(B[i].t));if(j==null)continue;const r=B[i].c/B[i-1].c-1;if(!isFinite(r)||Math.abs(r)>.5)continue;a[j][0]+=r;a[j][1]++}}
-  const sec={};for(const [s,a] of Object.entries(acc)){let v=1;const ix=a.map(([r,n])=>n>=3?(v*=1+r/n):null);sec[s]=ix.map((x,i)=>i<20||x==null||ix[i-20]==null?null:x>=ix[i-20]?1:0)}
-  const n=c.length-1;return{d,mk,sec,src:idx.src||"",now:{d:d[n],c:c[n],s50:s50[n]&&+s50[n].toFixed(2),s200:s200[n]&&+s200[n].toFixed(2)}}}
+  const sec={},r20={};for(const [s,a] of Object.entries(acc)){let v=1;const ix=a.map(([r,n])=>n>=3?(v*=1+r/n):null);r20[s]=ix.map((x,i)=>i<20||x==null||ix[i-20]==null?null:x/ix[i-20]-1);sec[s]=r20[s].map(x=>x==null?null:x>=0?1:0)}
+  // อันดับกลุ่มตามผลตอบแทน 20 วัน (1 = เงินไหลเข้าแรงสุด) · ตัวกรอง secTop = ซื้อเฉพาะหุ้นในกลุ่มอันดับ 1..secTop (แบบเดียวกับแผนที่เงินไหล)
+  const srk={},ks=Object.keys(r20);for(const s of ks)srk[s]=d.map(()=>null);for(let i=0;i<d.length;i++){const L=ks.filter(s=>r20[s][i]!=null).sort((a,b)=>r20[b][i]-r20[a][i]);L.forEach((s,j)=>srk[s][i]=j+1)}
+  const n=c.length-1;return{d,mk,sec,srk,src:idx.src||"",now:{d:d[n],c:c[n],s50:s50[n]&&+s50[n].toFixed(2),s200:s200[n]&&+s200[n].toFixed(2)}}}
 function stats(tr){const n=tr.length;if(!n)return{n:0};
   const w=tr.filter(t=>t.ret>0).length,p=w/n,z=1.96,den=1+z*z/n,cc=(p+z*z/(2*n))/den,hw=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/den;
   let gp=0,gl=0,eq=1,pk=1,dd=0,sr=0,hold=0;for(const t of tr){t.ret>0?gp+=t.ret:gl-=t.ret;eq*=1+t.ret;pk=Math.max(pk,eq);dd=Math.max(dd,1-eq/pk);sr+=t.R;hold+=t.x-t.i+1}

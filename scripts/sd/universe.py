@@ -284,6 +284,20 @@ def index_hist(d0, period="10y"):
                 break
             except Exception as e:
                 why.append(f"{y}: {str(e)[:50]}")
+        if m not in out:  # สำรอง: ราคาปิดรายวันจาก stooq.com (ไฟล์ CSV สาธารณะ)
+            for sq in (("^set",) if m == "TH" else ("^spx",)):
+                try:
+                    raw = urllib.request.urlopen(urllib.request.Request(f"https://stooq.com/q/d/l/?s={urllib.parse.quote(sq)}&i=d", headers={"User-Agent": UA}), timeout=25).read().decode("utf8", "ignore")
+                    rows = [ln.split(",") for ln in raw.strip().splitlines()[1:]]
+                    rows = [(r[0], float(r[4])) for r in rows if len(r) >= 5 and r[4] not in ("", "null")]
+                    cut = (dt.date.today() - dt.timedelta(days=3700)).isoformat()
+                    rows = [r for r in rows if r[0] >= cut]
+                    if len(rows) < 1000:
+                        raise ValueError(f"{len(rows)} วัน")
+                    out[m] = {"t": [r[0] for r in rows], "c": [round(r[1], 2) for r in rows], "src": "stooq " + sq}
+                    break
+                except Exception as e:
+                    why.append(f"stooq {sq}: {str(e)[:50]}")
         if m not in out:  # สำรอง: กราฟดัชนีจาก CNBC (ช่วงยาวสุดที่ได้)
             for rg in ("5Y", "10Y", "3Y", "1Y"):  # ต้องเป็นรายวัน (ช่วงยาวบางช่วง CNBC ให้รายสัปดาห์ ใช้คิดเส้นเฉลี่ย 50/200 วันไม่ได้)
                 try:

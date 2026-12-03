@@ -5,7 +5,7 @@
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const ROOT = path.join(__dirname, ".."), [DATA, WHICH = "ALL"] = process.argv.slice(2);
 const ctx = { console }; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(ROOT, "core.js"), "utf8") + ";globalThis.__c={S,indicators,VOTES,simulate,sysTrig,sigOK,rulesFor,barsOf,rsSeries,liquid,regAttach,buildRegime};", ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, "core.js"), "utf8") + ";globalThis.__c={S,indicators,VOTES,simulate,sysTrig,sigOK,rulesFor,barsOf,rsSeries,liquid,regAttach,buildRegime,ewIndex};", ctx);
 const C = ctx.__c, S = C.S; S.inNode = true; S.lab = {};
 const { portSim } = require(path.join(ROOT, "scripts", "port_sim.js"));
 const load = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")) } catch { return d } };
@@ -23,7 +23,10 @@ function run(m) {
   for (const st of liq) { const B = C.barsOf(st); for (let i = 63; i < B.length; i++) (by[B[i].t] ??= []).push(B[i].c / B[i - 63].c - 1) }
   const d = Object.keys(by).filter(k => by[k].length >= 30).sort(), Q = { d };
   for (const p of [50, 60, 70, 80, 85, 90]) Q["p" + p] = d.map(k => { const a = by[k].sort((x, y) => x - y), x = (a.length - 1) * p / 100, lo = Math.floor(x); return +(a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (x - lo)).toFixed(4) });
-  Q.rg = C.buildRegime(IDX[m], liq.map(st => ({ sec: st.sec, B: C.barsOf(st) })));
+  // ดัชนีจริงต้องครอบคลุมช่วงสร้าง ไม่งั้นใช้ดัชนีเฉลี่ยถ่วงเท่ากันของหุ้นใหญ่แทน (ทั้งทิศทางตลาดและการเทียบผลพอร์ต)
+  const LQ = liq.map(st => ({ sec: st.sec, B: C.barsOf(st) }));
+  if (!IDX[m]?.t?.length || IDX[m].t[0] > FROM) { const E = C.ewIndex(LQ); console.log(`ดัชนี ${m}: จริงมีถึงแค่ ${IDX[m]?.t?.[0] || "-"} → ใช้ดัชนีเฉลี่ยหุ้นใหญ่ ${E.t[0]}–${E.t.at(-1)} แทน`); IDX[m] = { ...E, src: "ew (เฉลี่ยหุ้นใหญ่)" } }
+  Q.rg = C.buildRegime(IDX[m], LQ);
   S.rsq[m] = Q;
   const prep = [];
   for (const st of stocks) { if (m === "TH" ? (st.mc || 0) < 1e9 : !C.liquid(st)) continue; S.bars.clear(); const B = C.barsOf(st); if (B.length < 300) continue; const I = C.indicators(B); C.regAttach(st, B, I);
@@ -62,10 +65,10 @@ function run(m) {
   // โหมดหากติกาเฉพาะตลาด (TUNE=1): สุ่มประมาณ 300 แบบ เลือกด้วยผลทั้งพอร์ตช่วงสร้าง (2016–2023) อย่างเดียว แล้วรายงานช่วงทดสอบ (2023–2026) ที่ไม่ได้ใช้เลือก
   if (process.env.TUNE) {
     const SP = { trig: [null, null, "pb", "brk"], lim: [0, .5, 1, 1.5], ld: [1, 3], tp1: [null, 2, 3], tp1f: [.3, .5], tp: [4, 6, 8, 10], sl: [2, 3, 4], slCap: [.06, .08, .1],
-      hold: [5, 10, 20, 40], rs: [70, 80, 85, 90], vol: [1.5, 2, 2.5, 3], e200: [true, false], adx: [15, 20, 25, 30], mkt: [0, 1, 2], sec: [true, false], st: [true, false] };
+      hold: [5, 10, 20, 40], rs: [70, 80, 85, 90], vol: [1.5, 2, 2.5, 3], e200: [true, false], adx: [15, 20, 25, 30], mkt: [0, 1, 2], sec: [true, false], st: [true, false], secTop: [0, 0, 2, 3, 4, 5], ld: [1, 1, 2, 3], ...(m === "TH" ? { mcMin: [5e9, 3e9, 2e9] } : {}) };
     let sd = 20261116; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
     const cands = [["ปัจจุบัน", {}]], seen = new Set();
-    for (let i = 0; cands.length < +(process.env.TUNE_N || 300); i++) { const r = { ...base }; for (let j = 0, n = 2 + Math.floor(rnd() * 5); j < n; j++) { const k = pick(Object.keys(SP)); r[k] = pick(SP[k]) }
+    for (let i = 0; cands.length < +(process.env.TUNE_N || 400) && i < 20000; i++) { const r = { ...base }; for (let j = 0, n = 2 + Math.floor(rnd() * 5); j < n; j++) { const k = pick(Object.keys(SP)); r[k] = pick(SP[k]) }
       if (r.tp1 && r.tp1 >= r.tp) continue; const k = JSON.stringify(Object.keys(SP).map(x => r[x] ?? null)); if (seen.has(k)) continue; seen.add(k);
       cands.push([Object.entries(r).filter(([k2, v]) => SP[k2] && (base[k2] ?? null) !== v).map(([k2, v]) => `${k2}=${v}`).join(" "), r]) }
     const res = [];
