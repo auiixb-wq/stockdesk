@@ -78,7 +78,7 @@ def sync_shared():
     _hist_sha[0] = sha
 
 
-# บทความสรุปตลาด (scripts/brief.js): ไทย 06:00 / 12:00 น. · สหรัฐฯ 08:45 / 12:00 ET · เสาร์–อาทิตย์ฉบับสุดสัปดาห์ · ช้าได้ไม่เกิน 3 ชม.
+# บทความสรุปตลาด (scripts/brief.js): ไทย 06:00 / 12:00 น. · สหรัฐฯ 08:45 / 12:00 ET · เสาร์–อาทิตย์ฉบับสุดสัปดาห์ · ช้าได้ (เขียนฉบับล่าสุดที่ถึงเวลาแล้วของวันนั้น)
 BRIEF_SLOTS = {"TH": ("Asia/Bangkok", [((6, 0), "morning"), ((12, 0), "midday")], (6, 0)), "US": ("America/New_York", [((8, 45), "preopen"), ((12, 0), "midday")], (9, 0))}
 
 
@@ -88,9 +88,13 @@ def brief_due():
     for mk, (tz, wk, we) in BRIEF_SLOTS.items():
         now = dt.datetime.now(ZoneInfo(tz))
         slots = [(we, "weekend")] if now.weekday() >= 5 else wk
-        for (h, m), kind in slots:
-            at = now.replace(hour=h, minute=m, second=0, microsecond=0)
-            if at <= now < at + dt.timedelta(hours=3) and f"{mk}-{kind}-{now:%Y-%m-%d}" not in done:
+        # ตามเก็บ: GitHub สั่งงานตามเวลาไม่แน่นอน (บางวันแค่ 2–3 ครั้ง) → ถ้ายังไม่มีฉบับล่าสุดที่ถึงเวลาแล้วของวันนี้ ให้เขียนทันทีที่มีรอบงาน
+        #   (ฉบับเช้าเขียนได้จนถึงเวลาฉบับกลางวัน · ฉบับกลางวัน/สุดสัปดาห์เขียนได้จนจบวัน) ฉบับเก่าที่เลยช่วงไปแล้วไม่ย้อนเขียน
+        due = [(kind, now.replace(hour=h, minute=m, second=0, microsecond=0)) for (h, m), kind in slots]
+        due = [(k, at) for k, at in due if at <= now]
+        if due:
+            kind = due[-1][0]
+            if f"{mk}-{kind}-{now:%Y-%m-%d}" not in done:
                 out.append((mk, kind))
     return out
 
@@ -227,6 +231,9 @@ def desk_pending():
 
 
 def main():
+    if "--briefs-only" in sys.argv:  # เรียกจากงาน update-data: เขียนสรุปตลาดที่ค้างอยู่ แล้วจบ (งานนั้นส่งขึ้นเว็บเอง)
+        write_briefs()
+        return
     t0 = time.time()
     last_big, big, kind, last_fast, last_agents, started = 0, None, "", 0, 0, 0
     _hist_sha[0] = (sh("git ls-remote origin refs/heads/hist").stdout.split() or [None])[0]

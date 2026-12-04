@@ -79,6 +79,8 @@ jobs:
           h0=$(cat data/hist/_earnseen.json 2>/dev/null | md5sum)
           python3 scripts/earnings_desk.py --data data
           [ "$h0" = "$(cat data/hist/_earnseen.json 2>/dev/null | md5sum)" ] || touch data/.hist_new
+      - name: Market brief (catch up the latest edition that is due today)
+        run: timeout 600 python3 scripts/live.py --briefs-only || true
       - name: Market brief (manual)
         if: ${{ github.event.inputs.brief != '' && github.event.inputs.brief != null }}
         continue-on-error: true
