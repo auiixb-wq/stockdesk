@@ -297,7 +297,12 @@ def main():
         time.sleep(max(10, (INTERVAL if trading else 60) - (time.time() - tick)))
     if big is not None:
         big.wait()
+        # งานรอบสั้น (MAX_RUN ~10 นาที) รอบใหญ่ใช้เวลานานกว่าลูป จึงไม่เคยเสร็จในลูป ไอซ์เลยได้ตรวจแค่ตอนเริ่มงานซึ่งข่าว/ราคายังเก่าจากงานก่อน
+        # ตรวจอีกครั้งหลังได้ข้อมูลชุดใหม่ Issue จะตรงกับข้อมูลที่เผยแพร่จริงและปิดเองเมื่อหายแล้ว
+        sync_shared()
+        run_agents()
         publish_site()
+        publish_live()
     archive.push()
 
 

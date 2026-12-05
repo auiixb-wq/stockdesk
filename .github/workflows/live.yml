@@ -19,7 +19,8 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # ลูป 10 นาที + รอรอบใหญ่ให้เสร็จ (ปกติรวม ~12–17 นาที บางรอบเกิน 20) ถ้าถูกตัดกลางทาง ข่าว/ผลคำนวณและความจำของไอซ์รอบนั้นหายทั้งหมด
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Restore previous data
