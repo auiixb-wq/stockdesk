@@ -192,9 +192,12 @@ function web() {
   if (S.audit?.cnt?.[3]) { const x = S.audit.items.filter(i => i.sev === 3); add("audit", "warn", `ข้อมูลหุ้นผิดแน่ ${x.length} ตัว: ${x.slice(0, 4).map(i => (i.s.startsWith("macro:") ? "" : name(i.s) + " ") + i.t.slice(0, 50)).join(" · ")}`) }
   for (const c of HEALTH.checks || []) if (c.st && c.st !== "ok") add("health:" + c.id, c.st === "warn" ? "note" : "warn", `สถานะข้อมูล "${c.name}": ${c.detail || c.st}`);
   // ปัญหาที่เจอซ้ำ 2 รอบติดกันขึ้นไปเท่านั้นที่เปิด Issue · ปัญหาที่หายไปลบออกจากความจำ
-  const seen = {}; for (const r of R) if (r.st === "warn") seen[r.key] = (S.web.seen[r.key] || 0) + 1;
+  // นับเป็นรอบใหม่เมื่อห่างจากรอบที่นับล่าสุด ≥ 90 วินาที: live.py เรียกทีมติดกันหลายครั้งในไม่กี่วินาทีตอนเริ่มงาน (desk_pending ทีละฉบับสรุป)
+  // บนข้อมูลชุดเดียวกันที่ยังเก่าจากงานก่อน ถ้านับทุกครั้ง ข้อมูลชุดเดียวจะกลายเป็น "ซ้ำ 4 รอบ" และเปิด Issue ทันที
+  const newRound = !S.web.at || NS - S.web.at >= 90, at = newRound ? NS : S.web.at;
+  const seen = {}; for (const r of R) if (r.st === "warn") seen[r.key] = Math.max(1, (S.web.seen[r.key] || 0) + (newRound ? 1 : 0));
   const TITLE = { audit: "ข้อมูลหุ้นในเว็บผิดปกติ (ทีมตรวจข้อมูลหุ้นทุกตัวพบ)", quotes: "ราคาไม่อัปเดตระหว่างตลาดเปิด", news: "ข่าวไม่อัปเดตเกิน 1 ชั่วโมง", "ux-stale": "ไล่ตรวจหน้าเว็บอัตโนมัติ (ux_check) ไม่ได้รันตามรอบ" };
-  S.web = { seen, st: R.some(r => r.st === "warn") ? "warn" : "pass", items: R.map(({ st, t }) => ({ st: st === "note" ? "warn" : st, t })),
+  S.web = { seen, at, st: R.some(r => r.st === "warn") ? "warn" : "pass", items: R.map(({ st, t }) => ({ st: st === "note" ? "warn" : st, t })),
     issues: R.filter(r => r.st === "warn" && seen[r.key] >= 2).map(r => ({ key: r.key, title: `[ดูแลเว็บ] ${TITLE[r.key] || r.t.split(":")[0].slice(0, 80)}`,
       body: `ไอซ์ (Agent ดูแลเว็บ) เจอปัญหานี้ซ้ำ ${seen[r.key]} รอบติดกัน\n\n- ${r.t}\n\nที่มา: data/ux.json (ไล่ตรวจหน้าเว็บรายคืน), data/health.json และเวลาอัปเดตของข้อมูลแต่ละชุด · Issue นี้ปิดเองเมื่อตรวจรอบถัดไปไม่พบปัญหา` })) };
   const bad = R.filter(r => r.st === "warn");
