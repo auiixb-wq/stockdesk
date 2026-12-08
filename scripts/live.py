@@ -164,6 +164,9 @@ def run_agents():
 
 
 ISSUE_LABEL = "ดูแลเว็บ"
+# Issue ที่งานนี้เปิดไปแล้ว (key → เลข): รายการ Issue ของ GitHub API มาไม่ทันทีหลังสร้าง
+# ถ้าเรียก sync_issues() ซ้ำในไม่กี่วินาที จะไม่เห็น Issue ที่เพิ่งเปิดและเปิดซ้ำ (เช่น #64 กับ #65)
+_opened = {}
 
 
 def _gh(method, path, body=None):
@@ -190,14 +193,18 @@ def sync_issues():
         m = (it.get("body") or "").split("<!-- key:")
         if len(m) > 1:
             have[m[1].split(" -->")[0]] = it["number"]
+    for k, n in _opened.items():
+        have.setdefault(k, n)
     for k, x in want.items():
         if k not in have:
             n = _gh("POST", "/issues", {"title": x["title"], "body": x["body"] + f"\n\n<!-- key:{k} -->", "labels": [ISSUE_LABEL]})["number"]
+            _opened[k] = n
             print("เปิด Issue", n, x["title"])
     for k, n in have.items():
         if k not in want:
             _gh("POST", f"/issues/{n}/comments", {"body": "ไอซ์ตรวจรอบล่าสุดไม่พบปัญหานี้แล้ว ปิด Issue อัตโนมัติ ถ้ายังเจออยู่เปิดใหม่ได้"})
             _gh("PATCH", f"/issues/{n}", {"state": "closed", "state_reason": "completed"})
+            _opened.pop(k, None)
             print("ปิด Issue", n)
 
 
